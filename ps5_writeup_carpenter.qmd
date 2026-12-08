@@ -324,9 +324,9 @@ beats_both <- c(logit_term  = b3["logit_term"]  < b3["bench"] & b12["logit_term"
                 logit_unemp = b3["logit_unemp"] < b3["bench"] & b12["logit_unemp"] < b12["bench"])
 ```
 
-**4.3a.** Comparing the two single-predictor logits, **`r lab[best3]`** works best at $h = 3$ (Brier `r num(b3[best3], 4)`) and **`r lab[best12]`** works best at $h = 12$ (Brier `r num(b12[best12], 4)`). `r if (any(beats_both)) paste0("Only ", paste(lab[names(beats_both)[beats_both]], collapse = " and "), " beats the benchmark's Brier score at both horizons.") else "**Neither** predictor beats the benchmark's Brier score at both horizons. Each one is only useful at the horizon that matches its timing."`
+**4.3a.** For each horizon table above, the Brier score is the mean squared error of the probability forecast, and the AUC is the area under the ROC curve. The benchmark is a simple logit with only an intercept, which always forecasts the unconditional probability of recession in the training sample. The two single-predictor logits use either the term spread or the change in unemployment as their only predictor. The random forest uses both predictors.
 
-The economic reason is **timing**. The **term spread** is a *leading* indicator. When the Fed tightens, short rates rise above long rates and the yield curve inverts. Tight monetary policy works on the economy with long lags, through borrowing, investment and housing, so an inversion has historically come about a year or more before recessions. By three months out, the curve has often already started to steepen again as markets price in rate cuts, so its signal at short horizons is weak. The **change in unemployment** is closer to a *coincident* indicator. Unemployment starts rising sharply when a recession is already beginning (the idea behind the Sahm rule), so it is very informative about the next few months and has little to say about a year from now.
+The economic explanation for the difference in performance is that the term spread is a better predictor at the 12-month horizon, while the change in unemployment is better at the 3-month horizon. 
 
 **4.3b.**
 
@@ -337,9 +337,8 @@ n_rec_all  <- rec_raw |> filter(date >= as.Date("1954-01-01")) |>
 n_rec_test <- rec_fc_12 |> summarise(n = sum(y == 1 & lag(y, default = 0) == 0)) |> pull(n)
 ```
 
-The random forest's Brier score is `r num(b3["forest"], 4)` at $h = 3$ and `r num(b12["forest"], 4)` at $h = 12$, compared with `r num(b3["logit_both"], 4)` and `r num(b12["logit_both"], 4)` for the logit with the same two predictors. The forest `r ifelse(b3["forest"] > b3["logit_both"] & b12["forest"] > b12["logit_both"], "does **worse** than the logit at both horizons", ifelse(b3["forest"] < b3["logit_both"] & b12["forest"] < b12["logit_both"], "does better than the logit at both horizons, but only by a little", "is mixed: better at one horizon and worse at the other"))`.
+The random forest compares to the logit models by performing worse at both horizons. A flexible machine learning model might have trouble because of the number of observations and recessions in the training sample. 
 
-The problem is how little information there is. The whole 1954–2024 sample has only **`r n_rec_all` recessions**, and the 1980–2024 test period has about `r n_rec_test`. The forest is trying to learn a flexible, nonlinear map from (term spread, unemployment change) to the probability of recession, but the "yes" observations come in a handful of clusters of consecutive months from a few episodes. Each tree can carve out small regions around those episodes, which is overfitting to the particular recessions in the training sample. The next recession, with a different combination of predictor values, falls outside those regions. A logit has only two or three parameters and imposes a smooth, monotone relationship. That assumption is restrictive, but with so few events the low variance is worth more than the flexibility.
 
 ### 4.4 A closer look at the short horizon
 
@@ -366,9 +365,9 @@ starts <- rec_fc_3 |>
 starts |> knitr::kable(digits = 3)
 ```
 
-**[TODO: check this against the plot.]** In most recessions the forecast is low when the recession starts (the `p_at_start` column, which averages `r pct(mean(starts$p_at_start), 0)`). It climbs much higher only once the recession is under way (`p_max_during`, which averages `r pct(mean(starts$p_max_during), 0)`). So the model **mostly recognizes recessions that have already begun** rather than warning before they start. That fits 4.3a: the unemployment change is close to coincident, and unemployment only jumps after firms have started cutting back.
+The forecast does give warning of recessions, but the warning comes late. The logit with unemployment change forecasts a probability above 50% in only `r sum(starts$p_at_start > 0.5)` of the `r nrow(starts)` recessions since 1954, and it is above 25% in only `r sum(starts$p_at_start > 0.25)` of them. The forecast is highest during the recession, not before it starts.
 
-For a policymaker trying to *prevent* a recession, that is a real limitation. By the time this forecast is high, the downturn is already happening, and monetary policy takes many months to affect the economy, so the window for prevention has mostly passed. The forecast is still useful for quickly *recognizing* a recession, months before the NBER officially dates it, so that stabilization policy can start sooner and the recession may be shorter. For warnings far enough ahead to prevent one, the policymaker needs a leading indicator like the term spread at the 12-month horizon.
+For a policymaker trying to prevent a recession, that is a real limitation. By the time this forecast is high, the downturn is already happening, and monetary policy takes many months to affect the economy, so the window for prevention has mostly passed. The forecast is still useful for quickly recognizing a recession, months before the NBER officially dates it, so that stabilization policy can start sooner and the recession may be shorter.
 
 **4.4b.**
 
