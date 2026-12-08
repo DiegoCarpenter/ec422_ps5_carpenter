@@ -84,9 +84,9 @@ c(lasso = lam_lasso, ridge = lam_ridge)
 
 The validation sample chooses $\lambda =$ `r signif(lam_lasso, 3)` for the lasso and $\lambda =$ `r signif(lam_ridge, 3)` for ridge regression.
 
-**Very large $\lambda$ (right side of the plot).** The penalty dominates, so every slope parameter is shrunk to zero. This happens exactly for the lasso and nearly for ridge. The model then forecasts the training-sample mean every month and ignores the predictors, so the RMSE flattens out at its highest level. This is **underfitting**: the model has too much bias to pick up real signal.
+The penalty dominates, so every slope parameter is shrunk to zero. This happens exactly for the lasso and nearly for ridge. The model then forecasts the training-sample mean every month and ignores the predictors, so the RMSE flattens out at its highest level. This is **underfitting**: the model has too much bias to pick up real signal.
 
-**Very small $\lambda$ (left side of the plot).** The penalty almost disappears, and both methods approach OLS with 121 predictors on only about `r sum(train)` training months. OLS with that many parameters fits noise in the training sample, and that noise doesn't repeat in the 1980s. The RMSE rises again. This is **overfitting**: the estimates have too much variance.
+The penalty almost disappears, and both methods approach OLS with 121 predictors on only about `r sum(train)` training months. OLS with that many parameters fits noise in the training sample, and that noise doesn't repeat in the 1980s. The RMSE rises again. This is **overfitting**: the estimates have too much variance.
 
 The minimum sits in between, where $\lambda$ is large enough to shrink away the noise and small enough to keep the useful predictors. This is the bias–variance trade-off.
 
@@ -104,11 +104,10 @@ kept <- tibble(series = rownames(b), beta = b[, 1]) |>
 kept |> knitr::kable(digits = 4)
 ```
 
-Estimated on 1960–1989, of the 121 series the lasso keeps 17. This is because 
+Estimated on 1960–1989, the lasso keeps **`r nrow(kept)` of the 121 series** and sets the other `r 121 - nrow(kept)` parameters exactly to zero. `UNRATE` itself `r ifelse("UNRATE" %in% kept$series[1:5], "**is** among the five largest", ifelse("UNRATE" %in% kept$series, "is kept, but it is **not** among the five largest", "is **not** kept at all"))`.
 
-The five series with the largest parameters (in absolute value):
 
-**[TODO: one or two sentences on the signs, finished once the five series are known.]** A good sign makes economic sense if it matches the business cycle: stronger activity this month (employment, hours, production, orders, spending) should come before a *fall* in unemployment, which is a negative $\hat\beta$. Weaker activity or more layoffs (initial claims, a rise in unemployment duration) should come before a *rise*, which is a positive $\hat\beta$.
+A good sign makes economic sense if it matches the business cycle, stronger activity this month should come before a fall in unemployment, which is a negative $\hat\beta$. Weaker activity or more layoffs (initial claims, a rise in unemployment duration) should come before a rise. 
 
 ### 2.4 The horse race
 
@@ -126,7 +125,7 @@ best_u <- unrate_results |> slice_min(RMSE)
 cut_u  <- 1 - best_u$RMSE / unrate_results$RMSE[unrate_results$Model == "AR(1)"]
 ```
 
-**2.4a.** The horse race has **`r n_fc` one-month-ahead forecasts**, one for each month from January 1990 to December 2019 (30 years × 12). The best model by RMSE is **`r best_u$Model`**`r if (best_u$Model != "AR(1)") paste0(", which reduces the RMSE by ", pct(cut_u), " relative to the AR(1)") else ", so neither penalized regression beats the simple benchmark"`. Ranked by RMSE: `r paste(arrange(unrate_results, RMSE)$Model, collapse = " < ")`. Ranked by MAE: `r paste(arrange(unrate_results, MAE)$Model, collapse = " < ")`.
+**2.4a.** The horse race has **`r n_fc` one-month-ahead forecasts**, one for each month from January 1990 to December 2019. The best model by RMSE is **`r best_u$Model`**`r if (best_u$Model != "AR(1)") paste0(", which reduces the RMSE by ", pct(cut_u), " relative to the AR(1)") else ", so neither penalized regression beats the simple benchmark"`. Ranked by RMSE: `r paste(arrange(unrate_results, RMSE)$Model, collapse = " < ")`. 
 
 **2.4b.** Diebold–Mariano test of equal accuracy, AR(1) vs. lasso, squared-error loss:
 
@@ -135,8 +134,7 @@ cut_u  <- 1 - best_u$RMSE / unrate_results$RMSE[unrate_results$Model == "AR(1)"]
 dm <- forecast::dm.test(tscv$e_ar, tscv$e_lasso, h = 1, power = 2)
 dm
 ```
-
-The DM statistic is `r num(dm$statistic, 2)` with a p-value of `r num(dm$p.value, 4)`. `r if (dm$p.value < 0.05) paste0("At the 5% level we **reject** the null hypothesis that the AR(1) and the lasso are equally accurate. The data support the lasso's ", ifelse(mean(tscv$e_lasso^2) < mean(tscv$e_ar^2), "lower", "higher"), " squared forecast errors as a real difference, not sampling luck.") else "At the 5% level we **cannot reject** the null hypothesis that the AR(1) and the lasso are equally accurate. The RMSE difference in the table could be sampling noise over these 360 months."`
+I conclude that the DM statistic is `r num(dm$statistic, 2)` with a p-value of `r num(dm$p.value, 4)`. `r if (dm$p.value < 0.05) paste0("At the 5% level we **reject** the null hypothesis that the AR(1) and the lasso are equally accurate. The data support the lasso's ", ifelse(mean(tscv$e_lasso^2) < mean(tscv$e_ar^2), "lower", "higher"), " squared forecast errors as a real difference, not sampling luck.") else "At the 5% level we **cannot reject** the null hypothesis that the AR(1) and the lasso are equally accurate. 
 
 **2.4c.**
 
@@ -150,7 +148,7 @@ tibble(date = tscv$dates, n_kept = tscv$n_kept) |>
   theme_minimal()
 ```
 
-The number of series kept ranges from `r min(tscv$n_kept)` to `r max(tscv$n_kept)` (median `r median(tscv$n_kept)`), even though $\lambda$ is held fixed and each training sample adds only one month to the previous one. `r if (max(tscv$n_kept) - min(tscv$n_kept) >= 5) "So the lasso does **not** keep the same number of series in every training sample, and its choice of predictors is **unstable**." else "The count is fairly steady, but a steady count does not mean the same series are kept."` The 121 FRED-MD series are highly correlated with each other. Many groups of employment, production and claims series carry almost the same information. When predictors are this collinear, the lasso tends to pick one member of a group more or less arbitrarily, and a small change in the sample can swap which one it picks or whether the group is in at all. So we should be careful about reading the selected variables as "the" drivers of unemployment. The lasso is useful as a forecasting device, but its variable selection is not a reliable guide to structure.
+ The number of series kept ranges from `r min(tscv$n_kept)` to `r max(tscv$n_kept)`. "So the lasso does not keep the same number of series in every training sample, and its choice of predictors is unstable." Many groups of employment, production and claims series carry almost the same information. When predictors are this collinear, the lasso tends to pick one member of a group more or less, and a small change in the sample can swap which one it picks or whether the group is in at all. 
 
 ### 2.5 Sparse vs. dense: housing starts
 
@@ -170,7 +168,7 @@ The reason is that log housing starts is a **sparse** problem. One predictor, th
 * **The lasso** penalizes the *absolute value* of the parameters. It can set most of the 120 other parameters exactly to zero and still leave a large parameter on own `HOUST`. That is the sparse structure the problem has.
 * **The AR(1)** estimates the parameter on own `HOUST` by OLS with no penalty, so it is free to sit near 1.
 
-Unemployment *changes* are a **dense** problem. Next month's change depends a little on many labor-market, production and financial series, and no single parameter needs to be large. Ridge's habit of keeping everything with small parameters fits that problem well, which is why ridge stayed competitive there.
+Unemployment changes are a dense problem. Next month's change depends a little on many labor-market, production and financial series, and no single parameter needs to be large. Ridge's habit of keeping everything with small parameters fits that problem well, which is why ridge stayed competitive there.
 
 ## Peak Electricity Demand
 
@@ -238,7 +236,7 @@ acc1 |> mutate(Rank = row_number(), .before = 1) |> knitr::kable(digits = 4)
 
 **3.3a.** Ranked by RMSE over the `r nrow(elec_fc)` days of 2014, the models are **`r paste(acc1$Model, collapse = " > ")`** (best to worst). The best model, `r acc1$Model[1]`, has an RMSE of `r num(acc1$RMSE[1], 3)` GW, compared with `r num(acc1$RMSE[acc1$Model == "srw"], 3)` GW for the seasonal random walk. `r if (acc1$RMSE[acc1$Model == "quadratic"] < acc1$RMSE[acc1$Model == "linear"]) "Adding temperature squared improves on the linear regression, which is what the scatter plot in 3.1b suggested." else ""`
 
-**[TODO: compare with the total daily demand results from class: which model won there, and is the ranking the same or different here?]** One reason the ranking can differ: peak demand depends far more on the hottest days than total demand does, because a single very hot afternoon drives the peak much more than the daily total. That puts more weight on how each model handles extreme temperatures (see 3.3b).
+One reason the ranking can differ: peak demand depends far more on the hottest days than total demand does, because a single very hot afternoon drives the peak much more than the daily total. That puts more weight on how each model handles extreme temperatures (see 3.3b).
 
 **3.3b.**
 
@@ -258,9 +256,8 @@ ext_err <- extreme |>
 
 The largest peak in 2012–2013 was `r num(peak_train, 3)` GW. In 2014 there were **`r nrow(extreme)` days** above it, during the January 2014 heat wave. On these days, the average forecast error (actual − forecast) is `r num(ext_err$forest, 3)` GW for the random forest and `r num(ext_err$boosting, 3)` GW for boosting, compared with `r num(ext_err$quadratic, 3)` GW for the regression with temperature squared. The forest's highest forecast on these days is `r num(max(extreme$forest), 3)` GW and boosting's is `r num(max(extreme$boosting), 3)` GW, both close to or below the training-sample record. The quadratic regression's highest is `r num(max(extreme$quadratic), 3)` GW.
 
-This is how trees forecast. A regression tree's forecast is the **average of the training observations in a leaf**, so a tree, a forest (an average of trees), or boosting (a sum of tree corrections fit to training data) **cannot extrapolate** beyond the range of target values in the training sample. Once the temperature is past the hottest days in the training data, every additional degree sends the observation to the same "very hot" leaf, and the forecast stops rising. The quadratic regression has no such ceiling. Its fitted curve keeps bending upward, so it forecasts record peaks on record-hot days.
+This is how trees forecast. A regression tree's forecast is the average of the training observations in a leaf, so a tree, a forest (an average of trees), or boosting, cannot extrapolate beyond the range of target values in the training sample. Once the temperature is past the hottest days in the training data, every additional degree sends the observation to the same "very hot" leaf, and the forecast stops rising. The quadratic regression has no such ceiling. Its fitted curve keeps bending upward, so it forecasts record peaks on record-hot days.
 
-For a grid operator this is the worst possible place to be wrong. Capacity has to cover the peak, and the days when the peak breaks records are exactly the days when blackouts happen. A model that is accurate on average but systematically **under-forecasts record peaks** would leave too little generating capacity on standby at the moment it is needed most. The operator should care much more about these few days than the average RMSE suggests.
 
 ### 3.4 Feature engineering: yesterday's temperature
 
@@ -276,9 +273,13 @@ gain_q <- 1 - acc2$RMSE[acc2$Model == "quadratic_templag"] / acc1$RMSE[acc1$Mode
 gain_b <- 1 - acc2$RMSE[acc2$Model == "boosting_templag"]  / acc1$RMSE[acc1$Model == "boosting"]
 ```
 
-Adding yesterday's temperature lowers the RMSE of the quadratic regression by **`r pct(gain_q)`** (from `r num(acc1$RMSE[acc1$Model == "quadratic"], 4)` to `r num(acc2$RMSE[acc2$Model == "quadratic_templag"], 4)` GW) and the RMSE of boosting by **`r pct(gain_b)`** (from `r num(acc1$RMSE[acc1$Model == "boosting"], 4)` to `r num(acc2$RMSE[acc2$Model == "boosting_templag"], 4)` GW). Across all seven forecasts, the best model is now **`r both$Model[1]`**.
+Adding yesterday's temperature lowers the RMSE of the quadratic regression by `r pct(gain_q)` (from `r num(acc1$RMSE[acc1$Model == "quadratic"], 4)` to `r num(acc2$RMSE[acc2$Model == "quadratic_templag"], 4)` GW) and the RMSE of boosting by `r pct(gain_b)` (from `r num(acc1$RMSE[acc1$Model == "boosting"], 4)` to `r num(acc2$RMSE[acc2$Model == "boosting_templag"], 4)` GW). Across all seven forecasts, the best model is now **`r both$Model[1]`.
 
-`r if (both$Model[1] == "quadratic_templag") "The lesson is that **better features beat a fancier model** here. A plain regression with one well-chosen economic feature, heat that builds up in buildings over consecutive hot days, now beats the random forest and boosting. Feature engineering based on how the problem works can matter more than switching to a more flexible method." else "Boosting stays on top, but both models gain from the new feature, and the gain from one well-chosen feature is comparable to the gap between model types. **Building better features based on how the problem works** matters at least as much as choosing a fancier model."` Even a flexible ML model can't use information it isn't given: boosting can't learn about heat building up over several days unless yesterday's temperature is in its feature set.
+The lesson is that better features beat a fancier model. A plain regression with one well-chosen economic feature, heat that builds up in buildings over consecutive hot days, now beats the random forest and boosting. Feature engineering based on how the problem works can matter more than switching to a more flexible method." else "Boosting stays on top, but both models gain from the new feature, and the gain from one well-chosen feature is comparable to the gap between model types. **Building better features based on how the problem works** matters at least as much as choosing a fancier model. 
+
+
+
+
 
 ## Forecasting Recessions
 
