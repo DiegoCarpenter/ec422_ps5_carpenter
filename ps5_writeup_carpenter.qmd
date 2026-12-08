@@ -391,7 +391,7 @@ too_low  <- cal |> filter(gap < -0.02)
 
 The ROC curve sits well above the 45-degree line, with an AUC of `r num(auc(roc_3), 3)`, so the forecasts **rank** months well: recession months generally get higher probabilities than non-recession months.
 
-Calibration asks a different question: when the model says X%, does a recession happen about X% of the time? The forecasts are calibrated where `avg_forecast` ≈ `share_recession`. The forecasts are **too high** (more confident than the outcomes justify) in `r if (nrow(too_high)) paste(as.character(too_high$bin), collapse = ", ") else "none of the groups"`, and **too low** in `r if (nrow(too_low)) paste(as.character(too_low$bin), collapse = ", ") else "none of the groups"`. `r if (nrow(too_high) + nrow(too_low) == 0) "Overall the forecasts are well calibrated." else "So the forecasts are only partly calibrated: the model ranks months well, but its probabilities shouldn't be taken at face value in the groups above."` Groups with few months, which usually means the high-probability bins, have noisy recession shares, so their gaps are less reliable.
+
 
 **4.4c.**
 
@@ -403,10 +403,11 @@ rule <- rec_fc_3 |>
 rule |> knitr::kable(digits = 3)
 ```
 
-* **True positive rate = `r num(rule$TPR, 3)`.** Of all the months that turned out to be in recession three months later, the forecast was above 25% in `r pct(rule$TPR, 0)` of them. The manufacturer would have cut production ahead of `r pct(rule$TPR, 0)` of recession months and been caught unprepared in the other `r pct(1 - rule$TPR, 0)`.
-* **False positive rate = `r num(rule$FPR, 3)`.** Of all the months that turned out *not* to be in recession, the forecast was still above 25% in `r pct(rule$FPR, 0)` of them. In those months the manufacturer would have cut production for no reason (a false alarm) and given up sales.
+Of all the months that turned out to be in recession three months later, the forecast was above 25% in `r pct(rule$TPR, 0)` of them. The manufacturer would have cut production ahead of `r pct(rule$TPR, 0)` of recession months and been caught unprepared in the other `r pct(1 - rule$TPR, 0)`.
 
-If a missed recession is much more costly than a false alarm, the manufacturer should **lower** the threshold below 25%. A lower threshold triggers a cutback more often. That raises the TPR, so fewer recessions are missed, at the cost of a higher FPR, meaning more false alarms. This is a move up and to the right along the ROC curve. When misses are the expensive mistake, accepting more cheap false alarms to avoid them is the right trade.
+Of all the months that turned out *not* to be in recession, the forecast was still above 25% in `r pct(rule$FPR, 0)` of them. In those months the manufacturer would have cut production for no reason (a false alarm) and given up sales.
+
+If a missed recession is much more costly than a false alarm, the manufacturer should lower the threshold below 25%. A lower threshold triggers a cutback more often. That raises the TPR, so fewer recessions are missed, at the cost of a higher FPR, meaning more false alarms. This is a move up and to the right along the ROC curve. When misses are the expensive mistake, accepting more cheap false alarms to avoid them is the right trade.
 
 ## Reflection
 
@@ -422,4 +423,4 @@ winners <- c(
 tibble(`Horse race` = names(winners), Winner = winners) |> knitr::kable()
 ```
 
-**[TODO: check this against the winners table above and adjust.]** Across the six horse races, the machine learning methods won where there was a lot of data and many weak signals. The lasso beat the AR(1) for unemployment changes, using hundreds of months and 121 predictors. Simpler models won where the structure was simple or the events were rare. The AR(1) and lasso beat ridge for persistent housing starts, the logits beat the random forest for recessions, and a regression with a well-chosen temperature feature competed with or beat boosting for peak demand. Trees also had a built-in weakness for record peaks, because they cannot forecast outside the range of the training data. I'd expect machine learning to be worth the extra effort when there are many observations, many candidate predictors, and real nonlinearities or interactions that are hard to specify by hand, and when the forecasts don't depend on going beyond what the training data has seen. When the data are short, the events are rare, or economic reasoning already tells you the right feature or functional form, a simple model with good features is usually just as accurate and easier to trust.
+Across the six horse races, the machine learning methods won where there was a lot of data and many weak signals. The lasso beat the AR(1) for unemployment changes, using hundreds of months and 121 predictors. The AR(1) and lasso beat ridge for persistent housing starts, the logits beat the random forest for recessions, and a regression with a well-chosen temperature feature competed with or beat boosting for peak demand. Trees also had a built-in weakness for record peaks, because they cannot forecast outside the range of the training data. I'd expect machine learning to be worth the extra effort when there are many observations, many candidate predictors, and interactions that are hard to specify by hand, and when the forecasts don't depend on going beyond what the training data has seen. When the data are short, the events are rare, or economic reasoning already tells you the right feature or functional form, a simple model with good features is usually just as accurate and easier to trust. 
